@@ -26,3 +26,6 @@ qemu-system-x86_64 -enable-kvm -cpu host -m 6144 -smp 4 \
   -cdrom owp-metro-shell-1.0-x86_64.iso \
   -device virtio-vga,xres=540,yres=960 -display gtk
 ```
+### ☕ Support Development / Поддержать разработку
+* **Поддержка из РФ (ЮMoney / СБП):** [Перевести через ЮMoney](https://yoomoney.ru/to/4100119662863791)
+* **Crypto Support (TON / USDT TON):** `UQBZKaPSbiL112IJN5ziumTrT_bTzKhtfrx9kcIlyBLteWOY`
