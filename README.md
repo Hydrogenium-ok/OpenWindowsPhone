@@ -248,7 +248,7 @@ If OWP Metro Shell is useful to you, you can support its development.
 - **ЮMoney:** [`yoomoney`](https://yoomoney.ru/to/4100119662863791)
 - **СБП:** `+7 (921) 272-51-06`
 
-### 🪙 Криптовалюта (TON / USDT)
+### 🪙 Криптовалюта (TON)
 
 - **TON:** `UQBZKaPSbiL112IJN5ziumTrT_bTzKhtfrx9kcIlyBLteWOY`
 
