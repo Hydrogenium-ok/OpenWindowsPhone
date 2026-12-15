@@ -245,7 +245,7 @@ If OWP Metro Shell is useful to you, you can support its development.
 
 > Переведите любую сумму по ссылке или через СБП по номеру телефона.
 
-- **ЮMoney:** [`https://yoomoney.ru`](https://yoomoney.ru/to/https://yoomoney.ru)
+- **ЮMoney:** [`YOUR_YOOMONEY_LINK`](https://yoomoney.ru/to/YOUR_YOOMONEY_LINK)
 - **СБП:** `+7 (___) ___-__-__` — *(замените на свой номер)*
 
 ### 🪙 Криптовалюта (TON / USDT)
@@ -253,7 +253,7 @@ If OWP Metro Shell is useful to you, you can support its development.
 - **TON:** `YOUR_TON_ADDRESS`
 - **USDT (TON, из Telegram Wallet):** `YOUR_TON_ADDRESS`
 
-> Замените `https://yoomoney.ru`, `YOUR_TON_ADDRESS` и номер СБП на свои
+> Замените `YOUR_YOOMONEY_LINK`, `YOUR_TON_ADDRESS` и номер СБП на свои
 > реквизиты перед публикацией.
 
 ---
