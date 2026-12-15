@@ -1,9 +1,13 @@
 #include "SystemLauncher.h"
+#include "owpfetch.h"
 
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QUrl>
+
+#include <cstdio>
+#include <cstring>
 
 #ifdef OWP_HAVE_WEBENGINE
 #include <QtWebEngineQuick/QtWebEngineQuick>
@@ -15,6 +19,25 @@
 
 int main(int argc, char *argv[])
 {
+    const char *argv0 = (argc > 0 && argv[0]) ? argv[0] : "";
+    const char *base = std::strrchr(argv0, '/');
+    base = base ? (base + 1) : argv0;
+    const bool invoked_as_fetch =
+            (std::strcmp(base, "owpfetch") == 0
+             || std::strcmp(base, "owp-fetch") == 0);
+
+    for (int i = 1; i < argc; ++i) {
+        if (std::strcmp(argv[i], "--fetch") == 0
+                || std::strcmp(argv[i], "--owpfetch") == 0) {
+            owp_fetch_print(stdout);
+            return 0;
+        }
+    }
+    if (invoked_as_fetch) {
+        owp_fetch_print(stdout);
+        return 0;
+    }
+
 #ifdef OWP_HAVE_WEBENGINE
     // Must be called before QGuiApplication is constructed.
     QtWebEngineQuick::initialize();

@@ -446,6 +446,13 @@ owp_pty *owp_pty_create(const char *cwd)
         dup2(slave, STDIN_FILENO);
         dup2(slave, STDOUT_FILENO);
         dup2(slave, STDERR_FILENO);
+        /* Disable terminal echo silently instead of injecting `stty -echo`
+         * into the shell, which used to be printed into TerminalApp. */
+        struct termios term;
+        if (tcgetattr(STDIN_FILENO, &term) == 0) {
+            term.c_lflag &= ~(tcflag_t)ECHO;
+            (void)tcsetattr(STDIN_FILENO, TCSANOW, &term);
+        }
         if (slave > STDERR_FILENO)
             close(slave);
         if (cwd && cwd[0])
@@ -462,9 +469,22 @@ owp_pty *owp_pty_create(const char *cwd)
         }
         const char *path = getenv("PATH");
         if (!path || !path[0])
-            setenv("PATH",
-                   "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
-                   1);
+            path = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
+        /* Make `owpfetch` resolvable without touching /usr/local/bin: /opt/owp
+         * is the installed data dir, ./build is what `./run.sh` produces.
+         * Existing components are never duplicated, and the caller's PATH is
+         * preserved behind them. */
+        char full_path[4096];
+        int full_len = snprintf(full_path, sizeof(full_path), "%s%s%s",
+                                strstr(path, "/opt/owp") == NULL
+                                    ? "/opt/owp:" : "",
+                                strstr(path, "./build") == NULL
+                                    ? "./build:" : "",
+                                path);
+        if (full_len > 0 && (size_t)full_len < sizeof(full_path))
+            setenv("PATH", full_path, 1);
+        else
+            setenv("PATH", path, 1);
         setenv("TERM", "xterm-256color", 1);
         setenv("COLORTERM", "truecolor", 1);
         setenv("PS1", "", 1);
@@ -485,8 +505,39 @@ owp_pty *owp_pty_create(const char *cwd)
     }
     pty->master = master;
     pty->pid = pid;
-    const char init[] = "stty -echo 2>/dev/null\n";
-    (void)write(master, init, sizeof(init) - 1);
+    /* Make `owpfetch` available inside the built-in terminal: prefer the
+     * standalone binary next to owp-shell, fall back to `owp-shell --fetch`. */
+    char self_path[512] = {0};
+    ssize_t self_len = readlink("/proc/self/exe", self_path, sizeof(self_path) - 1);
+    if (self_len < 0)
+        self_path[0] = '\0';
+    else
+        self_path[self_len] = '\0';
+
+    /* Best-effort: ensure ~/.bashrc has an owpfetch alias (idempotent). */
+    char *home = owp_home_dir();
+    if (home) {
+        char bashrc[1024];
+        snprintf(bashrc, sizeof(bashrc), "%s/.bashrc", home);
+        char *existing = owp_read_text_file(bashrc, 256 * 1024);
+        if (!existing || strstr(existing, "owpfetch") == NULL) {
+            FILE *f = fopen(bashrc, "a");
+            if (f) {
+                if (self_path[0])
+                    fprintf(f, "\n# OWP Metro fetch\nalias owpfetch='%s --fetch'\n", self_path);
+                else
+                    fprintf(f, "\n# OWP Metro fetch\nalias owpfetch='owp-shell --fetch'\n");
+                fclose(f);
+            }
+        }
+        free(existing);
+        free(home);
+    }
+
+    /* Do not inject shell setup commands into the PTY: they would be echoed
+     * into TerminalApp before `stty -echo` takes effect.  The owpfetch alias
+     * is installed in ~/.bashrc above (and /opt/owp provides the binary), so
+     * the terminal starts with a clean buffer. */
     return pty;
 }
 

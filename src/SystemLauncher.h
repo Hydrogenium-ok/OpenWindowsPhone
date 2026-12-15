@@ -61,6 +61,7 @@ signals:
     void citiesLoaded(const QString &json);
     void citiesError(const QString &message);
     void weatherCitiesFound(const QString &json);
+    void mapPlacesFound(QVariantList results);
     void weatherLocationFound(const QString &json);
     void mailAccountResult(const QString &accountJson, bool success,
                            const QString &payload);
@@ -122,6 +123,8 @@ public slots:
                                 const QString &name, const QString &region);
     void searchCities(const QString &query, const QString &language);
     void searchWeatherCity(const QString &query);
+    Q_INVOKABLE void searchMapPlaces(const QString &query, double centerLat,
+                                     double centerLon);
     void detectWeatherLocation();
 
     // launching

@@ -25,7 +25,7 @@ AIROOTFS="$PROFILE/airootfs"
 WORK="$BUILD/archiso-work"
 OUT="$BUILD/archiso-out"
 RELEASE_BUILD="$BUILD/release"
-ISO_VERSION="1.0"
+ISO_VERSION="1.1"
 ISO_NAME="${PROFILE_NAME}-${ISO_VERSION}-x86_64.iso"
 ARCHISO_RELENG="${ARCHISO_RELENG:-/usr/share/archiso/configs/releng}"
 JOBS="${OWP_JOBS:-$(nproc 2>/dev/null || echo 2)}"
@@ -61,6 +61,7 @@ cmake -S "$ROOT" -B "$RELEASE_BUILD" \
 
 log "Building owp-shell"
 cmake --build "$RELEASE_BUILD" --parallel "$JOBS"
+[ -x "$RELEASE_BUILD/owpfetch" ] || die "owpfetch was not produced in $RELEASE_BUILD"
 
 install -Dm755 "$RELEASE_BUILD/owp-shell" "$BUILD/owp-shell"
 log "Release binary: $BUILD/owp-shell"
@@ -76,10 +77,10 @@ cat > "$PROFILE/profiledef.sh" <<'EOF'
 #!/usr/bin/env bash
 # shellcheck disable=SC2034
 iso_name="owp-metro-shell"
-iso_label="OWP_METRO_1_0"
+iso_label="OWP_METRO_1_1"
 iso_publisher="OWP Project"
 iso_application="OWP Metro Shell"
-iso_version="1.0"
+iso_version="1.1"
 install_dir="arch"
 buildmodes=('iso')
 bootmodes=('bios.syslinux' 'uefi.systemd-boot')
@@ -92,6 +93,8 @@ file_permissions=(
   ["/etc/gshadow"]="0:0:400"
   ["/root"]="0:0:750"
   ["/opt/owp/owp-shell"]="0:0:755"
+  ["/opt/owp/owpfetch"]="0:0:755"
+  ["/usr/local/bin/owpfetch"]="0:0:755"
   ["/usr/local/bin/owp-session"]="0:0:755"
   ["/usr/local/bin/owp-waydroid-init"]="0:0:755"
 )
@@ -180,9 +183,11 @@ polkit.addRule(function(action, subject) {
 EOF
 chmod 0644 "$AIROOTFS/etc/polkit-1/rules.d/50-owp.rules"
 
-log "Installing owp-shell, qml/ and assets/ into the image"
+log "Installing owp-shell, owpfetch, qml/ and assets/ into the image"
 install -Dm755 "$BUILD/owp-shell" "$AIROOTFS/opt/owp/owp-shell"
 chmod 755 "$AIROOTFS/opt/owp/owp-shell"
+install -Dm755 "$RELEASE_BUILD/owpfetch" "$AIROOTFS/opt/owp/owpfetch"
+install -Dm755 "$RELEASE_BUILD/owpfetch" "$AIROOTFS/usr/local/bin/owpfetch"
 rm -rf "$AIROOTFS/opt/owp/qml" "$AIROOTFS/opt/owp/assets"
 cp -a "$ROOT/qml" "$AIROOTFS/opt/owp/qml"
 cp -a "$ROOT/assets" "$AIROOTFS/opt/owp/assets"

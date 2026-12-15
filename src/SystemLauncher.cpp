@@ -6,13 +6,20 @@
 #include <QDateTime>
 #include <QDBusAbstractAdaptor>
 #include <QDBusConnection>
+#include <QDBusConnectionInterface>
 #include <QDBusError>
 #include <QDBusInterface>
+#include <QDBusMessage>
+#include <QDBusObjectPath>
+#include <QDBusPendingCallWatcher>
+#include <QDBusPendingReply>
+#include <QDBusVariant>
 #include <QDir>
 #include <QDirIterator>
 #include <QFile>
 #include <QFileInfo>
 #include <QFont>
+#include <QGuiApplication>
 #include <QHash>
 #include <QImage>
 #include <QJsonArray>
@@ -20,6 +27,7 @@
 #include <QJsonParseError>
 #include <QJsonValue>
 #include <QLinearGradient>
+#include <QLocale>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
@@ -27,6 +35,7 @@
 #include <QProcess>
 #include <QRegularExpression>
 #include <QSaveFile>
+#include <QScreen>
 #include <QSet>
 #include <QSslSocket>
 #include <QStandardPaths>
@@ -36,6 +45,7 @@
 #include <QUrlQuery>
 #include <QSocketNotifier>
 #include <QVariantMap>
+#include <QWindow>
 #include <QSysInfo>
 
 #include <algorithm>
@@ -49,8 +59,15 @@ constexpr auto kFdroidRepo = "https://f-droid.org/repo/";
 constexpr auto kFdroidCacheMaxAge = 7LL * 24 * 60 * 60;
 constexpr auto kUserAgent = "OWP-Store/1.0 (+https://github.com/owp)";
 constexpr auto kWeatherUserAgent = "OWPMetroShell/1.0";
+constexpr auto kMapUserAgent = "OWP-Metro-Shell/1.1";
+constexpr auto kNominatimUrl = "https://nominatim.openstreetmap.org/search";
 constexpr auto kGeocodeUrl = "https://geocoding-api.open-meteo.com/v1/search";
 constexpr auto kForecastUrl = "https://api.open-meteo.com/v1/forecast";
+constexpr auto kGeoClueService = "org.freedesktop.GeoClue2";
+constexpr auto kGeoClueManagerPath = "/org/freedesktop/GeoClue2/Manager";
+constexpr auto kGeoClueManagerInterface = "org.freedesktop.GeoClue2.Manager";
+constexpr auto kGeoClueClientInterface = "org.freedesktop.GeoClue2.Client";
+constexpr auto kGeoClueLocationInterface = "org.freedesktop.GeoClue2.Location";
 constexpr auto kStoreTmp = "/tmp/owp-store";
 constexpr auto kDemoMusicDir = "/tmp/owp-music";
 constexpr auto kDemoPicturesDir = "/tmp/owp-pictures";
@@ -601,6 +618,203 @@ QVariantList demoBluetoothDevices()
 }
 
 } // namespace
+
+/* Real device location through the freedesktop GeoClue2 D-Bus service.
+ *
+ * Used on tablets and phones (Debian, Ubuntu Touch, Droidian / Halium) where
+ * GeoClue2 is the system location provider.  The lookup is asynchronous and
+ * always terminates through the Done callback; any failure (service missing,
+ * no permission/agent, no fix before the timeout) is reported so the caller
+ * can fall back to IP geolocation. */
+class GeoClueClient : public QObject
+{
+    Q_OBJECT
+
+public:
+    // ok, latitude, longitude, diagnostic message (empty on success)
+    using Done = std::function<void(bool, double, double, const QString &)>;
+
+    explicit GeoClueClient(Done done, QObject *parent = nullptr)
+        : QObject(parent), m_done(std::move(done))
+    {
+        m_timeout = new QTimer(this);
+        m_timeout->setSingleShot(true);
+        // A cold GNSS fix can take a while; stay below the UI timeout so the
+        // IP fallback still has time to answer.
+        m_timeout->setInterval(20000);
+        connect(m_timeout, &QTimer::timeout, this, [this]() {
+            fail(QStringLiteral("location-timeout"));
+        });
+    }
+
+    void start()
+    {
+        QDBusConnection bus = QDBusConnection::systemBus();
+        if (!bus.isConnected()) {
+            fail(QStringLiteral("system-bus-unavailable"));
+            return;
+        }
+        QDBusConnectionInterface *iface = bus.interface();
+        if (!iface
+                || !iface->isServiceRegistered(
+                       QStringLiteral("org.freedesktop.GeoClue2"))) {
+            fail(QStringLiteral("geoclue-not-installed"));
+            return;
+        }
+
+        m_timeout->start();
+        QDBusMessage message = QDBusMessage::createMethodCall(
+            QString::fromLatin1(kGeoClueService),
+            QString::fromLatin1(kGeoClueManagerPath),
+            QString::fromLatin1(kGeoClueManagerInterface),
+            QStringLiteral("Start"));
+        auto *watcher = new QDBusPendingCallWatcher(bus.asyncCall(message, 8000),
+                                                    this);
+        connect(watcher, &QDBusPendingCallWatcher::finished, this,
+                [this](QDBusPendingCallWatcher *call) {
+            call->deleteLater();
+            const QDBusPendingReply<QDBusObjectPath> reply = *call;
+            if (reply.isError()) {
+                fail(reply.error().message());
+                return;
+            }
+            m_clientPath = reply.value().path();
+            if (m_clientPath.isEmpty()) {
+                fail(QStringLiteral("geoclue-empty-client"));
+                return;
+            }
+            startClient();
+        });
+    }
+
+private slots:
+    void onLocationUpdated(const QDBusObjectPath &oldPath,
+                           const QDBusObjectPath &newPath)
+    {
+        Q_UNUSED(oldPath)
+        const QString path = newPath.path();
+        if (path.isEmpty() || m_finished)
+            return;
+        m_locationPath = path;
+
+        QDBusMessage message = QDBusMessage::createMethodCall(
+            QString::fromLatin1(kGeoClueService), path,
+            QStringLiteral("org.freedesktop.DBus.Properties"),
+            QStringLiteral("GetAll"));
+        message << QString::fromLatin1(kGeoClueLocationInterface);
+        auto *watcher = new QDBusPendingCallWatcher(
+            QDBusConnection::systemBus().asyncCall(message, 5000), this);
+        connect(watcher, &QDBusPendingCallWatcher::finished, this,
+                [this](QDBusPendingCallWatcher *call) {
+            call->deleteLater();
+            const QDBusPendingReply<QVariantMap> reply = *call;
+            if (reply.isError()) {
+                fail(reply.error().message());
+                return;
+            }
+            const QVariantMap properties = reply.value();
+            const double latitude =
+                    properties.value(QStringLiteral("Latitude")).toDouble();
+            const double longitude =
+                    properties.value(QStringLiteral("Longitude")).toDouble();
+            if (latitude == 0.0 && longitude == 0.0) {
+                fail(QStringLiteral("geoclue-no-fix"));
+                return;
+            }
+            succeed(latitude, longitude);
+        });
+    }
+
+private:
+    void startClient()
+    {
+        QDBusConnection bus = QDBusConnection::systemBus();
+
+        // Ask for an exact fix but keep a zero distance threshold so the first
+        // update is delivered immediately instead of after significant motion.
+        QDBusMessage accuracy = QDBusMessage::createMethodCall(
+            QString::fromLatin1(kGeoClueService), m_clientPath,
+            QStringLiteral("org.freedesktop.DBus.Properties"),
+            QStringLiteral("Set"));
+        accuracy << QString::fromLatin1(kGeoClueClientInterface)
+                 << QStringLiteral("DesiredAccuracy")
+                 << QVariant::fromValue(QDBusVariant(
+                        QVariant::fromValue<quint32>(8)));
+        bus.asyncCall(accuracy, 3000);
+
+        // LocationUpdated carries the object path of the current Location.
+        m_signalConnected = bus.connect(
+            QString::fromLatin1(kGeoClueService), m_clientPath,
+            QString::fromLatin1(kGeoClueClientInterface),
+            QStringLiteral("LocationUpdated"), this,
+            SLOT(onLocationUpdated(QDBusObjectPath, QDBusObjectPath)));
+
+        QDBusMessage start = QDBusMessage::createMethodCall(
+            QString::fromLatin1(kGeoClueService), m_clientPath,
+            QString::fromLatin1(kGeoClueClientInterface),
+            QStringLiteral("Start"));
+        auto *watcher = new QDBusPendingCallWatcher(bus.asyncCall(start, 8000),
+                                                    this);
+        connect(watcher, &QDBusPendingCallWatcher::finished, this,
+                [this](QDBusPendingCallWatcher *call) {
+            call->deleteLater();
+            const QDBusPendingReply<> reply = *call;
+            if (reply.isError())
+                fail(reply.error().message());
+        });
+    }
+
+    void succeed(double latitude, double longitude)
+    {
+        finish(true, latitude, longitude, QString());
+    }
+
+    void fail(const QString &message)
+    {
+        finish(false, 0.0, 0.0, message);
+    }
+
+    void finish(bool ok, double latitude, double longitude,
+                const QString &message)
+    {
+        if (m_finished)
+            return;
+        m_finished = true;
+        if (m_timeout)
+            m_timeout->stop();
+
+        QDBusConnection bus = QDBusConnection::systemBus();
+        if (!m_clientPath.isEmpty()) {
+            if (m_signalConnected) {
+                bus.disconnect(QString::fromLatin1(kGeoClueService),
+                               m_clientPath,
+                               QString::fromLatin1(kGeoClueClientInterface),
+                               QStringLiteral("LocationUpdated"), this,
+                               SLOT(onLocationUpdated(QDBusObjectPath,
+                                                      QDBusObjectPath)));
+                m_signalConnected = false;
+            }
+            QDBusMessage stop = QDBusMessage::createMethodCall(
+                QString::fromLatin1(kGeoClueService), m_clientPath,
+                QString::fromLatin1(kGeoClueClientInterface),
+                QStringLiteral("Stop"));
+            bus.asyncCall(stop, 2000);
+        }
+
+        Done done = m_done;
+        m_done = nullptr;
+        if (done)
+            done(ok, latitude, longitude, message);
+        deleteLater();
+    }
+
+    Done m_done;
+    QTimer *m_timeout = nullptr;
+    QString m_clientPath;
+    QString m_locationPath;
+    bool m_signalConnected = false;
+    bool m_finished = false;
+};
 
 /* Freedesktop notification daemon façade.  External tools (notify-send,
  * Waydroid, mail clients) talk to org.freedesktop.Notifications and land in
@@ -1484,28 +1698,159 @@ void SystemLauncher::searchWeatherCity(const QString &query)
     });
 }
 
-void SystemLauncher::detectWeatherLocation()
+void SystemLauncher::searchMapPlaces(const QString &query, double centerLat,
+                                     double centerLon)
 {
-    QUrl url(QStringLiteral("http://ip-api.com/json/?fields=status,city,lat,lon"));
-    fetchJson(url, kWeatherUserAgent, 20000,
-              [this](const QJsonObject &data, const QString &error) {
-        if (!error.isEmpty()) {
-            emit weatherError(error);
+    const QString text = query.trimmed();
+    if (text.isEmpty()) {
+        emit mapPlacesFound(QVariantList());
+        return;
+    }
+
+    QUrl url(QString::fromLatin1(kNominatimUrl));
+    QUrlQuery params;
+    params.addQueryItem(QStringLiteral("format"), QStringLiteral("jsonv2"));
+    params.addQueryItem(QStringLiteral("addressdetails"), QStringLiteral("1"));
+    params.addQueryItem(QStringLiteral("limit"), QStringLiteral("12"));
+    params.addQueryItem(QStringLiteral("q"), text);
+
+    const bool hasCenter = std::isfinite(centerLat) && std::isfinite(centerLon)
+            && !(std::abs(centerLat) < 0.0001
+                 && std::abs(centerLon) < 0.0001);
+    if (hasCenter) {
+        // Bias the search around the visible map centre so nearby shops,
+        // museums, monuments and streets rank first.
+        const double left = centerLon - 0.8;
+        const double top = centerLat + 0.55;
+        const double right = centerLon + 0.8;
+        const double bottom = centerLat - 0.55;
+        params.addQueryItem(QStringLiteral("viewbox"),
+                           QStringLiteral("%1,%2,%3,%4")
+                               .arg(left, 0, 'f', 5)
+                               .arg(top, 0, 'f', 5)
+                               .arg(right, 0, 'f', 5)
+                               .arg(bottom, 0, 'f', 5));
+    }
+    url.setQuery(params);
+
+    QString language = QLocale::system().name();
+    language.replace(QLatin1Char('_'), QLatin1Char('-'));
+    if (language.isEmpty())
+        language = QStringLiteral("en");
+
+    QNetworkRequest request(url);
+    request.setHeader(QNetworkRequest::UserAgentHeader,
+                      QByteArray(kMapUserAgent));
+    request.setRawHeader("Accept-Language", language.toUtf8());
+    request.setTransferTimeout(30000);
+
+    QNetworkReply *reply = m_network->get(request);
+    connect(reply, &QNetworkReply::finished, this,
+            [this, reply, centerLat, centerLon, hasCenter, text]() {
+        const QByteArray data = reply->readAll();
+        const QNetworkReply::NetworkError netError = reply->error();
+        const QString errorText = reply->errorString();
+        reply->deleteLater();
+        if (netError != QNetworkReply::NoError) {
+            Q_UNUSED(errorText)
+            emit mapPlacesFound(QVariantList());
             return;
         }
-        if (data.value(QStringLiteral("status")).toString()
-                != QStringLiteral("success")) {
+
+        QJsonParseError parseError;
+        const QJsonDocument document =
+                QJsonDocument::fromJson(data, &parseError);
+        if (parseError.error != QJsonParseError::NoError
+                || !document.isArray()) {
+            emit mapPlacesFound(QVariantList());
+            return;
+        }
+
+        auto distanceKm = [](double lat1, double lon1, double lat2,
+                             double lon2) {
+            constexpr double kEarthRadiusKm = 6371.0;
+            const double dLat = (lat2 - lat1) * M_PI / 180.0;
+            const double dLon = (lon2 - lon1) * M_PI / 180.0;
+            const double a = std::sin(dLat / 2.0) * std::sin(dLat / 2.0)
+                    + std::cos(lat1 * M_PI / 180.0)
+                      * std::cos(lat2 * M_PI / 180.0)
+                      * std::sin(dLon / 2.0) * std::sin(dLon / 2.0);
+            return kEarthRadiusKm * 2.0
+                    * std::atan2(std::sqrt(a), std::sqrt(1.0 - a));
+        };
+
+        QVariantList results;
+        const QJsonArray array = document.array();
+        for (const QJsonValue &value : array) {
+            const QJsonObject object = value.toObject();
+            const double lat = object.value(QStringLiteral("lat")).toString()
+                    .toDouble();
+            const double lon = object.value(QStringLiteral("lon")).toString()
+                    .toDouble();
+            if (!std::isfinite(lat) || !std::isfinite(lon))
+                continue;
+
+            QString name = object.value(QStringLiteral("name")).toString();
+            const QString displayName =
+                    object.value(QStringLiteral("display_name")).toString();
+            if (name.isEmpty()) {
+                name = displayName.section(QLatin1Char(','), 0, 0).trimmed();
+            }
+            if (name.isEmpty())
+                name = text;
+
+            QString category = object.value(QStringLiteral("type")).toString();
+            if (category.isEmpty())
+                category = object.value(QStringLiteral("class")).toString();
+            if (category.isEmpty())
+                category = QStringLiteral("place");
+
+            QVariantMap item;
+            item.insert(QStringLiteral("name"), name);
+            item.insert(QStringLiteral("category"), category);
+            item.insert(QStringLiteral("class"),
+                        object.value(QStringLiteral("class")).toString());
+            item.insert(QStringLiteral("type"),
+                        object.value(QStringLiteral("type")).toString());
+            item.insert(QStringLiteral("displayName"), displayName);
+            item.insert(QStringLiteral("lat"), lat);
+            item.insert(QStringLiteral("lon"), lon);
+            item.insert(QStringLiteral("distanceKm"), hasCenter
+                        ? distanceKm(centerLat, centerLon, lat, lon) : 0.0);
+            results.append(item);
+        }
+
+        if (hasCenter) {
+            std::sort(results.begin(), results.end(),
+                      [](const QVariant &left, const QVariant &right) {
+                return left.toMap().value(QStringLiteral("distanceKm"))
+                        .toDouble()
+                        < right.toMap().value(QStringLiteral("distanceKm"))
+                                .toDouble();
+            });
+        }
+        emit mapPlacesFound(results);
+    });
+}
+
+void SystemLauncher::detectWeatherLocation()
+{
+    // The Settings toggle lives in state.json.  When it is explicitly off we
+    // must not query either the GPS or the IP geolocation backends.
+    const QJsonObject state = readJsonObjectFile(stateFilePath());
+    if (state.contains(QStringLiteral("locationEnabled"))
+            && !state.value(QStringLiteral("locationEnabled")).toBool(true)) {
+        emit weatherError(QStringLiteral("location-disabled"));
+        return;
+    }
+
+    // Shared by both backends: publish the fix, persist it and load a forecast.
+    auto applyLocation = [this](double latitude, double longitude,
+                                const QString &name, const QString &region) {
+        if (latitude == 0.0 && longitude == 0.0) {
             emit weatherError(QStringLiteral("location-not-found"));
             return;
         }
-        const double latitude = data.value(QStringLiteral("lat")).toDouble();
-        const double longitude = data.value(QStringLiteral("lon")).toDouble();
-        QString name = data.value(QStringLiteral("city")).toString().trimmed();
-        if (name.isEmpty())
-            name = QStringLiteral("My location");
-        QString region = data.value(QStringLiteral("regionName")).toString();
-        if (region.isEmpty())
-            region = data.value(QStringLiteral("country")).toString();
         saveWeatherState(name, region, latitude, longitude);
         QJsonObject payload;
         payload.insert(QStringLiteral("name"), name);
@@ -1515,7 +1860,56 @@ void SystemLauncher::detectWeatherLocation()
         emit weatherLocationFound(QString::fromUtf8(
             QJsonDocument(payload).toJson(QJsonDocument::Compact)));
         fetchForecast(latitude, longitude, name, region);
-    });
+    };
+
+    // Fallback used on desktops without a GPS, or when GeoClue2 is missing,
+    // not authorised (no agent) or does not produce a fix in time.
+    auto detectByIp = [this, applyLocation]() {
+        QUrl url(QStringLiteral("http://ip-api.com/json/?fields=status,city,"
+                                "regionName,country,lat,lon"));
+        fetchJson(url, kWeatherUserAgent, 20000,
+                  [this, applyLocation](const QJsonObject &data,
+                                        const QString &error) {
+            if (!error.isEmpty()) {
+                emit weatherError(error);
+                return;
+            }
+            if (data.value(QStringLiteral("status")).toString()
+                    != QStringLiteral("success")) {
+                emit weatherError(QStringLiteral("location-not-found"));
+                return;
+            }
+            const double latitude =
+                    data.value(QStringLiteral("lat")).toDouble();
+            const double longitude =
+                    data.value(QStringLiteral("lon")).toDouble();
+            QString name = data.value(QStringLiteral("city")).toString().trimmed();
+            if (name.isEmpty())
+                name = QStringLiteral("My location");
+            QString region = data.value(QStringLiteral("regionName")).toString();
+            if (region.isEmpty())
+                region = data.value(QStringLiteral("country")).toString();
+            applyLocation(latitude, longitude, name, region);
+        });
+    };
+
+    // Prefer a real device fix from the system GeoClue2 service.
+    auto *geoclue = new GeoClueClient(
+        [this, applyLocation, detectByIp](bool ok, double latitude,
+                                          double longitude,
+                                          const QString &error) {
+            if (ok && !(latitude == 0.0 && longitude == 0.0)) {
+                applyLocation(latitude, longitude,
+                              QStringLiteral("Device location"), QString());
+                return;
+            }
+            if (!error.isEmpty()) {
+                qInfo("systemLauncher: GeoClue2 unavailable (%s), "
+                      "falling back to IP geolocation", qPrintable(error));
+            }
+            detectByIp();
+        }, this);
+    geoclue->start();
 }
 
 void SystemLauncher::saveWeatherState(const QString &name, const QString &region,
@@ -1759,6 +2153,38 @@ void SystemLauncher::launchWaydroidApp(const QString &packageName)
         qWarning("systemLauncher: Waydroid session did not start");
         return;
     }
+
+    // Match the Android surface to the current shell window instead of
+    // falling back to Waydroid's default 1280x720 framebuffer.  The
+    // persistent props are applied while the session is running.
+    QSize shellSize;
+    const QWindowList windows = QGuiApplication::topLevelWindows();
+    for (QWindow *window : windows) {
+        if (window && window->isVisible()
+                && window->width() > 0 && window->height() > 0) {
+            shellSize = window->size();
+            break;
+        }
+    }
+    if ((!shellSize.isValid() || shellSize.isEmpty())
+            && QGuiApplication::primaryScreen()) {
+        shellSize = QGuiApplication::primaryScreen()
+                ->availableGeometry().size();
+    }
+    if (shellSize.isValid() && !shellSize.isEmpty()) {
+        const QList<QPair<QString, int>> sizeProps = {
+            {QStringLiteral("persist.waydroid.width"), shellSize.width()},
+            {QStringLiteral("persist.waydroid.height"), shellSize.height()}
+        };
+        for (const auto &property : sizeProps) {
+            QProcess process;
+            process.start(QStringLiteral("waydroid"),
+                          {QStringLiteral("prop"), QStringLiteral("set"),
+                           property.first, QString::number(property.second)});
+            process.waitForFinished(8000);
+        }
+    }
+
     setWaydroidMultiWindow();
     applyImmersiveMode();
     if (!QProcess::startDetached(QStringLiteral("waydroid"),
