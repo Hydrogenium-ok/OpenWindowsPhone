@@ -127,7 +127,7 @@ MetroPage {
                 x += root.tabAdvance(root.normMod(anchor + forward, count))
         } else {
             for (let backward = 1; backward <= -delta; backward++)
-                x -= root.tabAdvance(root.normMod(anchor - backward,  count))
+                x -= root.tabAdvance(root.normMod(anchor - backward, count))
         }
         return x
     }
@@ -278,7 +278,7 @@ MetroPage {
                 height: root.height - root.contentTop
                 contentWidth: root.pageCount * root.copies * width
                 contentHeight: height
-                boundsBehavior: Flickable.DragAndOvershootBounds
+                boundsBehavior: Flickable.StopAtBounds
                 flickDeceleration: 1200
                 maximumFlickVelocity: 2400
                 clip: true
@@ -306,13 +306,6 @@ MetroPage {
                 onContentXChanged: root.syncCurrentIndex()
                 onMovementEnded: root.finishScroll()
                 onFlickEnded: root.finishScroll()
-
-                onContentXChanged: {
-                    if (!parallaxAnimation.running) {
-                        parallaxAnimation.to = pager.contentX * 0.55
-                        parallaxAnimation.start()
-                    }
-                }
             }
         }
     }
@@ -338,18 +331,6 @@ MetroPage {
         onStopped: {
             root.recenter()
             root._animating = false
-        }
-    }
-
-    NumberAnimation {
-        id: parallaxAnimation
-        target: tabsRow
-        property: "x"
-        duration: 360
-        easing.type: Easing.OutQuint
-        onRunningChanged: {
-            var offset = pager.contentX * 0.55
-            tabsRow.x = offset
         }
     }
 }
