@@ -613,7 +613,17 @@ MetroPivotPage {
         anchors.left: leftPane.right
         anchors.right: parent.right
         z: 210
-        visible: root.wideMode ? true : previewOpen
+        property bool shown: root.wideMode ? true : previewOpen
+        opacity: shown ? 1.0 : 0.0
+        visible: opacity > 0.01
+        property real turnAngle: shown ? 0.0 : 55.0
+        Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+        Behavior on turnAngle { NumberAnimation { duration: 260; easing.type: Easing.OutExpo } }
+        transform: Rotation {
+            origin.x: 0; origin.y: preview.height / 2
+            axis { x: 0; y: 1; z: 0 }
+            angle: root.wideMode ? 0 : preview.turnAngle
+        }
         clip: true
         color: "#0A0A0A"
         border.width: root.wideMode ? 1 : 0

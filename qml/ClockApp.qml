@@ -944,7 +944,16 @@ MetroPivotPage {
         anchors.fill: parent
         z: 100
         color: "#E6000000"
-        visible: clockApp.alarmEditorOpen
+        opacity: clockApp.alarmEditorOpen ? 1.0 : 0.0
+        visible: opacity > 0.01
+        property real turnAngle: clockApp.alarmEditorOpen ? 0.0 : 50.0
+        Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+        Behavior on turnAngle { NumberAnimation { duration: 260; easing.type: Easing.OutExpo } }
+        transform: Rotation {
+            origin.x: 0; origin.y: alarmEditor.height / 2
+            axis { x: 0; y: 1; z: 0 }
+            angle: alarmEditor.turnAngle
+        }
 
         MouseArea {
             anchors.fill: parent

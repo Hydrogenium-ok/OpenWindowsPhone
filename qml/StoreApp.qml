@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import "components"
 
 /*!
   Windows Phone 8.1 style Store.
@@ -360,10 +361,11 @@ MetroPivotPage {
         if (!app)
             return
         selectedApp = app
+        detailCard.openPage()
     }
 
     function closeDetail() {
-        selectedApp = null
+        detailCard.closePage()
     }
 
     function installApp(app) {
@@ -1202,15 +1204,19 @@ MetroPivotPage {
     }
 
     // -------------------------------------------------------- detail card
-    Rectangle {
+    MetroSubpage {
         id: detailCard
 
         anchors.fill: parent
-        color: "#000000"
-        visible: store.selectedApp !== null
         z: 50
+        onClosed: store.selectedApp = null
 
         readonly property var app: store.selectedApp
+
+        Rectangle {
+            anchors.fill: parent
+            color: "#000000"
+        }
 
         Rectangle {
             id: detailHeader

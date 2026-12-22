@@ -623,7 +623,7 @@ MetroPivotPage {
                 resetMenuTurnstile()
                 return true
             }
-            if (!subPageShown || subPageTurnstileAngle <= 0.01) {
+            if (!subPageShown) {
                 // The sub-page is already gone (or still opening): settle the
                 // root menu immediately instead of leaving a stale page.
                 finishSubPageClose()

@@ -635,7 +635,17 @@ MetroPivotPage {
         anchors.left: leftPane.right
         anchors.right: parent.right
         z: 200
-        visible: root.wideMode || root.reading
+        property bool shown: root.wideMode || root.reading
+        opacity: shown ? 1.0 : 0.0
+        visible: opacity > 0.01
+        property real turnAngle: shown ? 0.0 : 55.0
+        Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+        Behavior on turnAngle { NumberAnimation { duration: 260; easing.type: Easing.OutExpo } }
+        transform: Rotation {
+            origin.x: 0; origin.y: readScreen.height / 2
+            axis { x: 0; y: 1; z: 0 }
+            angle: root.wideMode ? 0 : readScreen.turnAngle
+        }
         clip: true
         color: "#0A0A0A"
         border.width: root.wideMode ? 1 : 0
@@ -766,7 +776,16 @@ MetroPivotPage {
         id: composeScreen
         anchors.fill: parent
         z: 210
-        visible: root.composing
+        opacity: root.composing ? 1.0 : 0.0
+        visible: opacity > 0.01
+        property real turnAngle: root.composing ? 0.0 : 55.0
+        Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+        Behavior on turnAngle { NumberAnimation { duration: 260; easing.type: Easing.OutExpo } }
+        transform: Rotation {
+            origin.x: 0; origin.y: composeScreen.height / 2
+            axis { x: 0; y: 1; z: 0 }
+            angle: composeScreen.turnAngle
+        }
         color: "#000000"
 
         Rectangle {

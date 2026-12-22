@@ -172,15 +172,12 @@ MetroPivotPage {
         viewerIndex = index
         viewerUrl = String(picture.url || "")
         viewerName = String(picture.name || "")
-        viewer.visible = true
+        viewer.shown = true
     }
 
     function closeViewer() {
         closeEditor()
-        viewer.visible = false
-        viewerIndex = -1
-        viewerUrl = ""
-        viewerName = ""
+        viewer.shown = false
     }
 
     // The system Back key first leaves the editor, then the full-screen viewer.
@@ -548,7 +545,17 @@ MetroPivotPage {
         id: viewer
         anchors.fill: parent
         z: 100
-        visible: false
+        property bool shown: false
+        opacity: shown ? 1.0 : 0.0
+        visible: opacity > 0.01
+        property real turnAngle: shown ? 0.0 : 55.0
+        Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+        Behavior on turnAngle { NumberAnimation { duration: 260; easing.type: Easing.OutExpo } }
+        transform: Rotation {
+            origin.x: 0; origin.y: viewer.height / 2
+            axis { x: 0; y: 1; z: 0 }
+            angle: viewer.turnAngle
+        }
         color: "#000000"
 
         // WP8.1 viewer header: Back on the left and Delete on the right share
