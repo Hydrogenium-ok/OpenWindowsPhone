@@ -1867,8 +1867,12 @@ MetroPage {
             return
         }
 
-        if (desktopView.currentIndex !== 0)
+        if (desktopView.currentIndex !== 0) {
             desktopView.currentIndex = 0
+            return
+        }
+        if (App.hasSystemLauncher())
+            systemLauncher.waydroidBack()
     }
 
     //! Open the Settings app, optionally straight on a system sub-page.

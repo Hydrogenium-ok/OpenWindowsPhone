@@ -2172,9 +2172,11 @@ void SystemLauncher::launchWaydroidApp(const QString &packageName)
                 ->availableGeometry().size();
     }
     if (shellSize.isValid() && !shellSize.isEmpty()) {
+        const int workW = qMax(320, shellSize.width());
+        const int workH = qMax(320, shellSize.height() - 88);
         const QList<QPair<QString, int>> sizeProps = {
-            {QStringLiteral("persist.waydroid.width"), shellSize.width()},
-            {QStringLiteral("persist.waydroid.height"), shellSize.height()}
+            {QStringLiteral("persist.waydroid.width"), workW},
+            {QStringLiteral("persist.waydroid.height"), workH}
         };
         for (const auto &property : sizeProps) {
             QProcess process;
@@ -2183,6 +2185,12 @@ void SystemLauncher::launchWaydroidApp(const QString &packageName)
                            property.first, QString::number(property.second)});
             process.waitForFinished(8000);
         }
+        QProcess wmSize;
+        wmSize.start(QStringLiteral("waydroid"),
+                     {QStringLiteral("shell"), QStringLiteral("wm"),
+                      QStringLiteral("size"),
+                      QStringLiteral("%1x%2").arg(workW).arg(workH)});
+        wmSize.waitForFinished(8000);
     }
 
     setWaydroidMultiWindow();
@@ -2191,6 +2199,15 @@ void SystemLauncher::launchWaydroidApp(const QString &packageName)
                                  {QStringLiteral("app"), QStringLiteral("launch"),
                                   package}))
         qWarning("systemLauncher: cannot launch %s", qPrintable(package));
+}
+
+void SystemLauncher::waydroidBack()
+{
+    if (QStandardPaths::findExecutable(QStringLiteral("waydroid")).isEmpty())
+        return;
+    QProcess::startDetached(QStringLiteral("waydroid"),
+                            {QStringLiteral("shell"), QStringLiteral("input"),
+                             QStringLiteral("keyevent"), QStringLiteral("4")});
 }
 
 QVariantList SystemLauncher::getInstalledWaydroidPackages()
