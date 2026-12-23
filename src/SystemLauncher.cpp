@@ -2201,13 +2201,48 @@ void SystemLauncher::launchWaydroidApp(const QString &packageName)
         qWarning("systemLauncher: cannot launch %s", qPrintable(package));
 }
 
+static void runAndroidShellCmd(const QStringList &androidArgs)
+{
+    const QString adb = QStandardPaths::findExecutable(QStringLiteral("adb"));
+    if (!adb.isEmpty()) {
+        QProcess connectProc;
+        connectProc.start(adb, {QStringLiteral("connect"), QStringLiteral("127.0.0.1:5555")});
+        connectProc.waitForFinished(1500);
+
+        QStringList args = {QStringLiteral("-s"), QStringLiteral("127.0.0.1:5555"),
+                            QStringLiteral("shell")};
+        args.append(androidArgs);
+        if (QProcess::execute(adb, args) == 0)
+            return;
+    }
+    const QString sudo = QStandardPaths::findExecutable(QStringLiteral("sudo"));
+    const QString waydroid = QStandardPaths::findExecutable(QStringLiteral("waydroid"));
+    if (!sudo.isEmpty() && !waydroid.isEmpty()) {
+        QStringList sArgs = {QStringLiteral("-n"), waydroid, QStringLiteral("shell")};
+        sArgs.append(androidArgs);
+        if (QProcess::startDetached(sudo, sArgs))
+            return;
+    }
+    if (!waydroid.isEmpty()) {
+        QStringList wArgs = {QStringLiteral("shell")};
+        wArgs.append(androidArgs);
+        QProcess::startDetached(waydroid, wArgs);
+    }
+}
+
 void SystemLauncher::waydroidBack()
 {
-    if (QStandardPaths::findExecutable(QStringLiteral("waydroid")).isEmpty())
+    runAndroidShellCmd({QStringLiteral("input"), QStringLiteral("keyevent"),
+                        QStringLiteral("4")});
+}
+
+void SystemLauncher::stopWaydroidApp(const QString &packageName)
+{
+    const QString package = packageName.trimmed();
+    if (package.isEmpty())
         return;
-    QProcess::startDetached(QStringLiteral("waydroid"),
-                            {QStringLiteral("shell"), QStringLiteral("input"),
-                             QStringLiteral("keyevent"), QStringLiteral("4")});
+    runAndroidShellCmd({QStringLiteral("am"), QStringLiteral("force-stop"),
+                        package});
 }
 
 QVariantList SystemLauncher::getInstalledWaydroidPackages()

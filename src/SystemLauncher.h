@@ -140,6 +140,7 @@ public slots:
                             const QString &apkUrl);
     void launchWaydroidApp(const QString &packageName);
     Q_INVOKABLE void waydroidBack();
+    Q_INVOKABLE void stopWaydroidApp(const QString &packageName);
     QVariantList getInstalledWaydroidPackages();
     QVariantList getStoreCatalog();
     Q_INVOKABLE bool uninstallApp(const QString &packageName);

@@ -1708,6 +1708,12 @@ MetroPage {
 
     function closeRunningApp(appId) {
         const id = String(appId)
+        if (id.indexOf("waydroid:") === 0) {
+            if (App.hasSystemLauncher())
+                systemLauncher.stopWaydroidApp(id.slice(9))
+            App.removeRunningApp(id)
+            return
+        }
         const app = shell.activeApp()
         if (app !== null && shell.appIdFor(app) === id)
             shell.closeAppById(id)
@@ -1721,8 +1727,15 @@ MetroPage {
 
     function closeAllRunningApps() {
         const list = App.runningApps.slice()
-        for (let i = 0; i < list.length; ++i)
-            shell.closeAppById(list[i].id)
+        for (let i = 0; i < list.length; ++i) {
+            const itemId = String(list[i].id)
+            if (itemId.indexOf("waydroid:") === 0) {
+                if (App.hasSystemLauncher())
+                    systemLauncher.stopWaydroidApp(itemId.slice(9))
+            } else {
+                shell.closeAppById(itemId)
+            }
+        }
         if (shell.activeApp() !== null)
             shell.closeActiveApp()
         App.clearRunningApps()
@@ -1747,11 +1760,17 @@ MetroPage {
         if (kind === "pinned") {
             const pinnedKind = String(info.pinnedKind)
             if (pinnedKind === "android") {
-                if (App.hasSystemLauncher())
-                    systemLauncher.launchWaydroidApp(String(info.exec
-                                                            || info.appId))
-                else
-                    shell.showStub(info.name, "waydroid app launch " + info.exec)
+                const pkg = String(info.exec || info.appId)
+                if (App.hasSystemLauncher()) {
+                    App.registerRunningApp({
+                        "id": "waydroid:" + pkg,
+                        "name": String(info.name || pkg),
+                        "icon": String(info.icon || ""),
+                        "command": pkg
+                    })
+                    systemLauncher.launchWaydroidApp(pkg)
+                } else
+                    shell.showStub(info.name, "waydroid app launch " + pkg)
                 return
             }
             if (pinnedKind === "desktop") {
