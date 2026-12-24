@@ -282,8 +282,15 @@ MetroPage {
         return "grid"
     }
 
+    function isMediaPlayerTile(id) {
+        var s = String(id || "").toLowerCase()
+        return s === "music" || s.indexOf("music") !== -1 || s.indexOf("metro") !== -1
+               || s.indexOf("auxio") !== -1 || s.indexOf("newpipe") !== -1
+               || s.indexOf("antennapod") !== -1 || s.indexOf("vlc") !== -1
+    }
+
     function isLiveTile(id) {
-        return id === "weather" || id === "clock" || id === "mail" || id === "photos" || id === "music"
+        return id === "weather" || id === "clock" || id === "mail" || id === "photos" || isMediaPlayerTile(id)
     }
 
     function liveTileHeadline(id) {
@@ -293,8 +300,11 @@ MetroPage {
             return Qt.formatTime(new Date(), "HH:mm")
         if (id === "mail")
             return "Inbox"
-        if (id === "music")
-            return App.hasSystemLauncher() && systemLauncher.mediaPlaying ? "Now playing" : "Music"
+        if (isMediaPlayerTile(id)) {
+            if (App.currentTrackTitle.length > 0)
+                return App.currentTrackTitle
+            return App.isPlaying ? "Now playing" : "Music"
+        }
         return ""
     }
 
@@ -314,8 +324,11 @@ MetroPage {
         }
         if (id === "mail")
             return "No unread messages"
-        if (id === "music")
-            return App.hasSystemLauncher() && systemLauncher.mediaTitle.length > 0 ? systemLauncher.mediaTitle : "Tap to open player"
+        if (isMediaPlayerTile(id)) {
+            if (App.currentTrackArtist.length > 0)
+                return App.currentTrackArtist + (App.currentTrackAlbum.length > 0 ? (" · " + App.currentTrackAlbum) : "")
+            return App.isPlaying ? "Playing audio" : "Tap to open player"
+        }
         return ""
     }
 

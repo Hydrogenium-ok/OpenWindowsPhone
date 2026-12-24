@@ -469,6 +469,16 @@ MetroPivotPage {
         return item ? App.isPinned(String(item.id)) : false
     }
 
+    function isMetroFriendly(item) {
+        if (!item)
+            return false
+        var key = (String(item.appId || "") + " " + String(item.packageName || "") + " " + String(item.name || "")).toLowerCase()
+        return key.indexOf("metro") !== -1 || key.indexOf("auxio") !== -1
+               || key.indexOf("fossify") !== -1 || key.indexOf("feeder") !== -1
+               || key.indexOf("nekogram") !== -1 || key.indexOf("unigram") !== -1
+               || key.indexOf("tasks") !== -1 || key.indexOf("newpipe") !== -1
+    }
+
     function handleBack() {
         if (detailOpen) {
             closeDetail()
@@ -926,6 +936,7 @@ MetroPivotPage {
                                         String(catalogRow.modelData.category || "other"))
                                      + "  •  " + store.formatSize(
                                          catalogRow.modelData.size)
+                                     + (store.isMetroFriendly(catalogRow.modelData) ? "  •  METRO UI" : "")
                                      + (catalogRow.installed ? "  •  "
                                         + store.tr("storeInstalledLabel") : ""))
                             color: catalogRow.busy || catalogRow.installed
