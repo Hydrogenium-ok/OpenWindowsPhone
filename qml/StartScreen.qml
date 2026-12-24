@@ -676,9 +676,14 @@ MetroPage {
                             label: screen.tileLabel(tileHost.modelData)
                             showLabel: true
                             selected: tileHost.selected
-                            liveEnabled: !screen.editMode && screen.isLiveTile(tileHost.tileId)
-                            liveHeadline: screen.liveTileHeadline(tileHost.tileId)
-                            liveSubline: screen.liveTileSubline(tileHost.tileId)
+                            readonly property var liveNotif: App.tileNotificationFor(tileHost.modelData)
+                            liveEnabled: !screen.editMode && (liveNotif !== null || screen.isLiveTile(tileHost.tileId))
+                            liveHeadline: liveNotif !== null
+                                          ? (liveNotif.count > 1 ? (liveNotif.count + " · " + liveNotif.title) : liveNotif.title)
+                                          : screen.liveTileHeadline(tileHost.tileId)
+                            liveSubline: liveNotif !== null && liveNotif.body.length > 0
+                                         ? liveNotif.body
+                                         : screen.liveTileSubline(tileHost.tileId)
                             liveImage: screen.liveTileImage(tileHost.tileId)
                             liveInterval: screen.liveTileInterval(tileHost.tileId)
                             backgroundWindow: screen.backgroundEnabled && !App.lowSpecMode

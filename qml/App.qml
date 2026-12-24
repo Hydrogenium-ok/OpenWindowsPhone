@@ -55,6 +55,76 @@ QtObject {
     //! Allow resizing Start tiles beyond the classic 1x1/2x2/4x2 set.
     property bool allowCustomTileSizes: true
     property bool lowSpecMode: false
+    property var tileNotifications: ({})
+    property int tileNotificationsSeq: 0
+
+    function recordTileNotification(appId, appName, title, body) {
+        var map = Object.assign({}, tileNotifications)
+        var keys = []
+        var aid = String(appId || "").trim().toLowerCase()
+        var aname = String(appName || "").trim().toLowerCase()
+        if (aid.length > 0) {
+            keys.push(aid)
+            if (aid.indexOf("waydroid:") !== 0)
+                keys.push("waydroid:" + aid)
+        }
+        if (aname.length > 0 && keys.indexOf(aname) === -1)
+            keys.push(aname)
+        for (var i = 0; i < keys.length; ++i) {
+            var k = keys[i]
+            var prev = map[k]
+            var nextCount = (prev && prev.count ? prev.count : 0) + 1
+            map[k] = {
+                "count": nextCount,
+                "title": String(title || appName || ""),
+                "body": String(body || "")
+            }
+        }
+        tileNotifications = map
+        tileNotificationsSeq += 1
+    }
+
+    function clearTileNotification(tileId, tileName) {
+        var map = Object.assign({}, tileNotifications)
+        var changed = false
+        var keys = [
+            String(tileId || "").trim().toLowerCase(),
+            String(tileName || "").trim().toLowerCase()
+        ]
+        if (keys[0].indexOf("waydroid:") === 0)
+            keys.push(keys[0].slice(9))
+        for (var i = 0; i < keys.length; ++i) {
+            if (keys[i].length > 0 && map[keys[i]] !== undefined) {
+                delete map[keys[i]]
+                changed = true
+            }
+        }
+        if (changed) {
+            tileNotifications = map
+            tileNotificationsSeq += 1
+        }
+    }
+
+    function tileNotificationFor(info) {
+        var _seq = tileNotificationsSeq
+        if (!info)
+            return null
+        var idKey = String(info.id || "").trim().toLowerCase()
+        if (idKey.length > 0 && tileNotifications[idKey] !== undefined)
+            return tileNotifications[idKey]
+        if (idKey.indexOf("waydroid:") === 0) {
+            var rawPkg = idKey.slice(9)
+            if (tileNotifications[rawPkg] !== undefined)
+                return tileNotifications[rawPkg]
+        }
+        var execKey = String(info.exec || "").trim().toLowerCase()
+        if (execKey.length > 0 && tileNotifications[execKey] !== undefined)
+            return tileNotifications[execKey]
+        var nameKey = String(info.name || "").trim().toLowerCase()
+        if (nameKey.length > 0 && tileNotifications[nameKey] !== undefined)
+            return tileNotifications[nameKey]
+        return null
+    }
 
     // --- form factor / adaptive layout ------------------------------------
     //! Manual override: "auto", "phone", "tablet", "fold", "flip".

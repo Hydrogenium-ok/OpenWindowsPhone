@@ -619,6 +619,7 @@ MetroPage {
             // the transient WP8.1 banner.  Quiet hours keeps the list entry
             // but suppresses the top-of-screen toast.
             actionCenter.addNotification(id, appId, appName, title, body, timeStr)
+            App.recordTileNotification(appId, appName, title, body)
             if (!App.quietHours) {
                 notificationToast.enqueue({
                     "notificationId": id,
@@ -1748,6 +1749,7 @@ MetroPage {
     function performLaunch(info) {
         if (info === null || info === undefined)
             return
+        App.clearTileNotification(info.id, info.name)
         const kind = String(info.kind)
         if (kind === "native") {
             if (App.hasSystemLauncher()) {
