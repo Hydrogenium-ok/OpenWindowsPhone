@@ -285,8 +285,7 @@ MetroPage {
     function isMediaPlayerTile(id) {
         var s = String(id || "").toLowerCase()
         return s === "music" || s.indexOf("music") !== -1 || s.indexOf("metro") !== -1
-               || s.indexOf("auxio") !== -1 || s.indexOf("newpipe") !== -1
-               || s.indexOf("antennapod") !== -1 || s.indexOf("vlc") !== -1
+               || s.indexOf("auxio") !== -1 || s.indexOf("antennapod") !== -1 || s.indexOf("vlc") !== -1
     }
 
     function isLiveTile(id) {
@@ -699,6 +698,11 @@ MetroPage {
                                          : screen.liveTileSubline(tileHost.tileId)
                             liveImage: screen.liveTileImage(tileHost.tileId)
                             liveInterval: screen.liveTileInterval(tileHost.tileId)
+                            liveCount: liveNotif !== null ? liveNotif.count : 0
+                            liveBadge: screen.isMediaPlayerTile(tileHost.tileId) && App.currentTrackTitle.length > 0
+                                       ? (App.isPlaying ? "▶" : "⏸") : ""
+                            liveProgress: screen.isMediaPlayerTile(tileHost.tileId) && App.trackDuration > 0
+                                          ? (App.trackPosition / App.trackDuration) : -1
                             backgroundWindow: screen.backgroundEnabled && !App.lowSpecMode
                             backgroundSource: startWallpaper
                             backgroundRoot: screen.startRoot

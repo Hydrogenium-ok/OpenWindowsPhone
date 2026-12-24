@@ -20,6 +20,9 @@ Rectangle {
     property string liveSubline: ""
     property url liveImage: ""
     property int liveInterval: 6500
+    property int liveCount: 0
+    property string liveBadge: ""
+    property real liveProgress: -1
 
     property bool showingBack: false
     property real flipAngle: 0
@@ -134,7 +137,31 @@ Rectangle {
                 elide: Text.ElideRight; wrapMode: Text.NoWrap
                 anchors.left: parent.left; anchors.leftMargin: 8
                 anchors.bottom: parent.bottom; anchors.bottomMargin: 6
-                width: parent.width - 16
+                width: parent.width - (tile.liveCount > 0 || tile.liveBadge.length > 0 ? 44 : 16)
+            }
+
+            // Bottom-right WP10M counter or media badge (works on 1x1 tiles too)
+            Text {
+                visible: tile.liveCount > 0 || tile.liveBadge.length > 0
+                text: tile.liveCount > 0 ? String(tile.liveCount) : tile.liveBadge
+                color: "#FFFFFF"
+                font.family: Theme.fontFamilyLight
+                font.weight: Font.Light
+                font.pixelSize: tile.width < 120 ? 15 : 18
+                anchors.right: parent.right
+                anchors.rightMargin: 8
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: 4
+            }
+
+            // Thin 2px progress bar along the bottom edge for active media tiles
+            Rectangle {
+                visible: tile.liveProgress >= 0 && tile.liveProgress <= 1
+                anchors.left: parent.left
+                anchors.bottom: parent.bottom
+                height: 2
+                width: parent.width * Math.max(0, Math.min(1, tile.liveProgress))
+                color: "#CCFFFFFF"
             }
         }
 
