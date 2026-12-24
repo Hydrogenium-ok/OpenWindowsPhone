@@ -54,6 +54,7 @@ QtObject {
     property string startWallpaperPath: ""
     //! Allow resizing Start tiles beyond the classic 1x1/2x2/4x2 set.
     property bool allowCustomTileSizes: true
+    property bool lowSpecMode: false
 
     // --- form factor / adaptive layout ------------------------------------
     //! Manual override: "auto", "phone", "tablet", "fold", "flip".
@@ -3435,6 +3436,8 @@ QtObject {
                     wifiSkipped = data.wifiSkipped
                 if (typeof data.startBackgroundEnabled === "boolean")
                     startBackgroundEnabled = data.startBackgroundEnabled
+                if (typeof data.lowSpecMode === "boolean")
+                    lowSpecMode = data.lowSpecMode
                 if (typeof data.tileOpacity === "number")
                     tileOpacity = data.tileOpacity
                 if (typeof data.startWallpaperPreset === "number")
@@ -3505,6 +3508,7 @@ QtObject {
             "startWallpaperPreset": startWallpaperPreset,
             "startWallpaperPath": startWallpaperPath,
             "allowCustomTileSizes": allowCustomTileSizes,
+            "lowSpecMode": lowSpecMode,
             "tileSizes": tileSizes,
             "lockScreenWallpaperPreset": lockScreenWallpaperPreset,
             "lockScreenWallpaperPath": lockScreenWallpaperPath,
@@ -3593,6 +3597,7 @@ QtObject {
         startWallpaperPreset = 0
         startWallpaperPath = ""
         allowCustomTileSizes = true
+        lowSpecMode = false
         tileSizes = ({})
         lockScreenWallpaperPreset = 0
         lockScreenWallpaperPath = ""

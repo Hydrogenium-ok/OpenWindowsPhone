@@ -1337,6 +1337,17 @@ MetroPivotPage {
                         onToggled: App.allowCustomTileSizes = !App.allowCustomTileSizes
                     }
 
+                    SettingsToggle {
+                        width: parent.width
+                        label: App.languageCode === "ru" ? "Режим производительности" : "Performance mode"
+                        subtitle: App.languageCode === "ru" ? "Отключает шейдерные эффекты плиток для слабых устройств" : "Disables heavy tile shaders for low-spec tablets"
+                        checked: App.lowSpecMode
+                        onToggled: {
+                            App.lowSpecMode = !App.lowSpecMode
+                            App.saveState()
+                        }
+                    }
+
                     Column {
                         width: parent.width
                         spacing: 10

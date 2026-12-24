@@ -623,12 +623,12 @@ MetroPage {
                             fallbackIconSize: 36
                             label: screen.tileLabel(tileHost.modelData)
                             showLabel: true
-                            backgroundWindow: screen.backgroundEnabled
+                            backgroundWindow: screen.backgroundEnabled && !App.lowSpecMode
                             backgroundSource: startWallpaper
                             backgroundRoot: screen.startRoot
                             backgroundScroll: tileScroll.contentY
                             backgroundContentHeight: tileScroll.contentHeight
-                            fillOpacity: screen.tileColor.a
+                            fillOpacity: App.lowSpecMode ? 0.74 : screen.tileColor.a
                         }
 
                         // Single interaction layer: launch on tap, select on
