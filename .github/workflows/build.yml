@@ -1,0 +1,34 @@
+name: Build Debian Package
+on:
+  push:
+    branches: [ main ]
+    tags: [ "v*" ]
+  workflow_dispatch:
+jobs:
+  build-deb:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: sudo apt-get update && sudo apt-get install -y cmake ninja-build g++ pkg-config qt6-base-dev qt6-declarative-dev qt6-multimedia-dev qt6-webengine-dev qt6-svg-dev qt6-tools-dev libgl1-mesa-dev libxkbcommon-dev
+      - name: Build
+        run: cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr && cmake --build build -j$(nproc)
+      - name: Package .deb
+        run: |
+          mkdir -p pkg/DEBIAN pkg/usr/bin pkg/usr/share/owp
+          cp build/owp-shell pkg/usr/bin/
+          cp -r qml assets pkg/usr/share/owp/
+          printf "Package: owp-shell
+Version: 1.2.0
+Section: x11
+Priority: optional
+Architecture: amd64
+Depends: qt6-base-dev, qml6-module-qtquick, qml6-module-qtquick-controls, qml6-module-qtquick-layouts, qml6-module-qtmultimedia, qml6-module-qtwebengine, qt6-svg-plugins
+Maintainer: Ventura <ventura@owp.local>
+Description: Open Windows Phone Metro Shell
+" > pkg/DEBIAN/control
+          dpkg-deb --build pkg owp-shell_1.2.0_amd64.deb
+      - uses: actions/upload-artifact@v4
+        with:
+          name: owp-shell-deb
+          path: owp-shell_*.deb

@@ -282,6 +282,58 @@ MetroPage {
         return "grid"
     }
 
+    function isLiveTile(id) {
+        return id === "weather" || id === "clock" || id === "mail" || id === "photos" || id === "music"
+    }
+
+    function liveTileHeadline(id) {
+        if (id === "weather")
+            return App.weatherDataValid ? (Math.round(App.weatherTemperature) + "°") : "--°"
+        if (id === "clock")
+            return Qt.formatTime(new Date(), "HH:mm")
+        if (id === "mail")
+            return "Inbox"
+        if (id === "music")
+            return App.hasSystemLauncher() && systemLauncher.mediaPlaying ? "Now playing" : "Music"
+        return ""
+    }
+
+    function liveTileSubline(id) {
+        if (id === "weather") {
+            if (App.weatherDataValid)
+                return App.weatherCity + (App.weatherCondition.length > 0 ? (" · " + App.weatherCondition) : "")
+            return App.weatherCity.length > 0 ? App.weatherCity : "Tap to update weather"
+        }
+        if (id === "clock") {
+            for (var i = 0; i < App.clockAlarms.length; ++i) {
+                var a = App.clockAlarms[i]
+                if (a.enabled)
+                    return "Alarm " + (a.hour < 10 ? "0" : "") + a.hour + ":" + (a.minute < 10 ? "0" : "") + a.minute
+            }
+            return Qt.formatDate(new Date(), "ddd, d MMM")
+        }
+        if (id === "mail")
+            return "No unread messages"
+        if (id === "music")
+            return App.hasSystemLauncher() && systemLauncher.mediaTitle.length > 0 ? systemLauncher.mediaTitle : "Tap to open player"
+        return ""
+    }
+
+    function liveTileImage(id) {
+        if (id === "photos")
+            return App.lockScreenWallpaperPath.length > 0 ? App.lockScreenWallpaperPath : App.startWallpaperPath
+        return ""
+    }
+
+    function liveTileInterval(id) {
+        if (id === "weather") return 5600
+        if (id === "clock") return 6700
+        if (id === "photos") return 7400
+        if (id === "mail") return 8300
+        if (id === "music") return 6100
+        return 7000
+    }
+
     function tileLabel(info) {
         if (tileIsPinned(info)) {
             if (info.id === "weather" && App.weatherDataValid)
@@ -623,6 +675,12 @@ MetroPage {
                             fallbackIconSize: 36
                             label: screen.tileLabel(tileHost.modelData)
                             showLabel: true
+                            selected: tileHost.selected
+                            liveEnabled: !screen.editMode && screen.isLiveTile(tileHost.tileId)
+                            liveHeadline: screen.liveTileHeadline(tileHost.tileId)
+                            liveSubline: screen.liveTileSubline(tileHost.tileId)
+                            liveImage: screen.liveTileImage(tileHost.tileId)
+                            liveInterval: screen.liveTileInterval(tileHost.tileId)
                             backgroundWindow: screen.backgroundEnabled && !App.lowSpecMode
                             backgroundSource: startWallpaper
                             backgroundRoot: screen.startRoot
