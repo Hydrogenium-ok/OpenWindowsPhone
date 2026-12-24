@@ -217,7 +217,10 @@ MetroPivotPage {
 
     function categoryList() {
         const seen = {}
-        const result = [{ "key": "", "label": tr("storeAllCategories") }]
+        const result = [
+            { "key": "", "label": tr("storeAllCategories") },
+            { "key": "__metro__", "label": "Metro UI" }
+        ]
         for (let i = 0; i < appCatalog.length; ++i) {
             const key = String(appCatalog[i].category || "other")
             if (seen[key])
@@ -226,10 +229,10 @@ MetroPivotPage {
             result.push({ "key": key, "label": categoryLabel(key) })
         }
         result.sort(function(a, b) {
-            if (a.key === "")
-                return -1
-            if (b.key === "")
-                return 1
+            if (a.key === "") return -1
+            if (b.key === "") return 1
+            if (a.key === "__metro__") return -1
+            if (b.key === "__metro__") return 1
             return a.label.localeCompare(b.label)
         })
         return result
@@ -248,7 +251,10 @@ MetroPivotPage {
         const result = []
         for (let i = 0; i < appCatalog.length; ++i) {
             const app = appCatalog[i]
-            if (category.length > 0
+            if (category === "__metro__") {
+                if (!isMetroFriendly(app))
+                    continue
+            } else if (category.length > 0
                     && String(app.category || "other") !== category)
                 continue
             if (needle.length > 0) {
