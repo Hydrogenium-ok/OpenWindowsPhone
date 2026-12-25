@@ -5,7 +5,7 @@
 **A touch-first Metro / Modern UI shell for Linux, built natively with Qt 6.**
 
 [![Version](https://img.shields.io/badge/version-1.1.0-0b6e4f?logo=git&logoColor=white)](#)
-[![Platform](https://img.shields.io/badge/Linux-Arch%20%20%C2%B7%20%20CachyOS-%20Debian%20%20%C2%B7%20%20Droidian-1793d1?logo=linux&logoColor=white)](https://github.com)
+[![Platform](https://img.shields.io/badge/Linux-Arch%20%20%C2%B7%20%20CachyOS%20Debian%20%20%C2%B7%20%20Droidian-1793d1?logo=linux&logoColor=white)](https://github.com)
 [![Language](https://img.shields.io/badge/C11%20%20%C2%B7%20%20C%2B%2B17-native-00599c?logo=cplusplus&logoColor=white)](https://isocpp.org)
 [![UI](https://img.shields.io/badge/Qt%206%20%20%C2%B7%20%20QML-6.x-41cd52?logo=qt&logoColor=white)](https://www.qt.io)
 [![Android](https://img.shields.io/badge/Waydroid-native%20Android-3ddc84?logo=android&logoColor=white)](https://waydro.id)
