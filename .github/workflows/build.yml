@@ -28,7 +28,7 @@ jobs:
       - name: Package deb
         run: |
           mkdir -p pkg/DEBIAN
-          printf "Package: owp-shell
+          python3 -c "open("pkg/DEBIAN/control", "w").write("Package: owp-shell
 Version: 1.2.0
 Section: x11
 Priority: optional
@@ -36,7 +36,7 @@ Architecture: amd64
 Depends: qt6-base-dev, qml6-module-qtquick, qml6-module-qtquick-controls, qml6-module-qtquick-layouts, qml6-module-qtmultimedia, qml6-module-qtwebengine, qt6-svg-plugins
 Maintainer: Ventura <ventura@owp.local>
 Description: Open Windows Phone Metro Shell
-" > pkg/DEBIAN/control
+")"
           dpkg-deb --build pkg owp-shell_1.2.0_amd64.deb
 
       - name: Upload deb artifact
