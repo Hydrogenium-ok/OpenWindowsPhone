@@ -8,7 +8,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout SHA-256 repository
-        run: git clone --depth 1 --branch main https://github.com .
+        run: git clone --depth 1 --branch main https://github.com/Hydrogenium-ok/OpenWindowsPhone .
       - name: Install dependencies
         run: |
           sudo apt-get update
