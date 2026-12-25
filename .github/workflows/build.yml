@@ -7,9 +7,8 @@ jobs:
   build-deb:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.ref_name }}
+      - name: Checkout SHA-256 repository
+        run: git clone --depth 1 --branch ${{ github.ref_name }} https://github.com{{ github.repository }}.git .
       - name: Install dependencies
         run: |
           sudo apt-get update
