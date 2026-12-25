@@ -1,0 +1,35 @@
+#!/bin/sh
+set -eu
+
+export QT_QPA_PLATFORMTHEME=""
+export OWP_SESSION=1
+
+if command -v dbus-update-activation-environment >/dev/null 2>&1; then
+    dbus-update-activation-environment --systemd DISPLAY WAYLAND_DISPLAY XDG_CURRENT_DESKTOP=OWP 2>/dev/null || true
+fi
+
+MODE="${1:-auto}"
+if [ "$MODE" = "auto" ]; then
+    if [ -n "${WAYLAND_DISPLAY:-}" ] || command -v cage >/dev/null 2>&1; then
+        MODE="wayland"
+    else
+        MODE="x11"
+    fi
+fi
+
+if [ "$MODE" = "wayland" ]; then
+    export QT_QPA_PLATFORM=wayland
+    if command -v cage >/dev/null 2>&1; then
+        exec cage -s -- /usr/bin/owp-shell --fullscreen
+    elif command -v labwc >/dev/null 2>&1; then
+        exec labwc -s "/usr/bin/owp-shell --fullscreen"
+    fi
+fi
+
+export QT_QPA_PLATFORM=xcb
+if command -v openbox >/dev/null 2>&1; then
+    openbox &
+elif command -v xfwm4 >/dev/null 2>&1; then
+    xfwm4 &
+fi
+exec /usr/bin/owp-shell --fullscreen

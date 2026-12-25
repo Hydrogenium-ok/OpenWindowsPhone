@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=OWP Metro Shell (X11)
+Comment=Open Windows Phone Metro Shell Session (Xorg)
+Exec=/usr/bin/owp-session x11
+Type=Application
+DesktopNames=OWP

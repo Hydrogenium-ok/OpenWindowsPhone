@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=OWP Metro Shell (Wayland)
+Comment=Open Windows Phone Metro Shell Session
+Exec=/usr/bin/owp-session wayland
+Type=Application
+DesktopNames=OWP

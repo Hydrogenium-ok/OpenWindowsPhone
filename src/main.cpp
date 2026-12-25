@@ -1,6 +1,8 @@
 #include "SystemLauncher.h"
 #include "owpfetch.h"
 
+#include <QDir>
+#include <QFileInfo>
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
@@ -49,11 +51,24 @@ int main(int argc, char *argv[])
 
     SystemLauncher launcher;
     QQmlApplicationEngine engine;
-    engine.addImportPath(QStringLiteral(OWP_SOURCE_DIR "/qml"));
+    QString dataDir = qEnvironmentVariable("OWP_DATA_DIR");
+    if (dataDir.isEmpty() || !QFileInfo::exists(dataDir + QStringLiteral("/qml/Main.qml"))) {
+        const QStringList candidates = {
+            QStringLiteral("/usr/share/owp"),
+            QStringLiteral("/usr/local/share/owp"),
+            QStringLiteral(OWP_SOURCE_DIR)
+        };
+        for (const QString &cand : candidates) {
+            if (QFileInfo::exists(cand + QStringLiteral("/qml/Main.qml"))) {
+                dataDir = cand;
+                break;
+            }
+        }
+    }
+    engine.addImportPath(dataDir + QStringLiteral("/qml"));
     engine.rootContext()->setContextProperty(QStringLiteral("systemLauncher"),
                                              &launcher);
-    engine.load(QUrl::fromLocalFile(
-        QStringLiteral(OWP_SOURCE_DIR "/qml/Main.qml")));
+    engine.load(QUrl::fromLocalFile(dataDir + QStringLiteral("/qml/Main.qml")));
 
     if (engine.rootObjects().isEmpty())
         return 1;
