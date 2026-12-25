@@ -5,9 +5,9 @@
 **A touch-first Metro / Modern UI shell for Linux, built natively with Qt 6.**
 
 [![Version](https://img.shields.io/badge/version-1.1.0-0b6e4f?logo=git&logoColor=white)](#)
-[![Platform](https://img.shields.io/badge/Linux-Arch%20%2F%20CachyOS-%20Debian%20%2F%20Droidian-1793d1?logo=linux&logoColor=white)](https://github.com)
-[![Language](https://img.shields.io/badge/C11%20%2F%20C%2B%2B17-native-00599c?logo=cplusplus&logoColor=white)](https://isocpp.org)
-[![UI](https://img.shields.io/badge/Qt%206%20%2F%20QML-6.x-41cd52?logo=qt&logoColor=white)](https://www.qt.io)
+[![Platform](https://img.shields.io/badge/Linux-Arch%20%20%C2%B7%20%20CachyOS-%20Debian%20%20%C2%B7%20%20Droidian-1793d1?logo=linux&logoColor=white)](https://github.com)
+[![Language](https://img.shields.io/badge/C11%20%20%C2%B7%20%20C%2B%2B17-native-00599c?logo=cplusplus&logoColor=white)](https://isocpp.org)
+[![UI](https://img.shields.io/badge/Qt%206%20%20%C2%B7%20%20QML-6.x-41cd52?logo=qt&logoColor=white)](https://www.qt.io)
 [![Android](https://img.shields.io/badge/Waydroid-native%20Android-3ddc84?logo=android&logoColor=white)](https://waydro.id)
 
 </div>
@@ -21,10 +21,7 @@ the Metro / Modern UI design language. It runs directly on top of a Wayland
 kiosk session (`cage`) and pairs a **C11 / C++17 backend** with a **Qt 6 / QML**
 frontend — no Electron, no web wrapper, just native performance.
 
-It is designed for tablets, convertibles and touch screens, and it boots from a
-ready-to-flash Arch Linux / CachyOS live ISO. Version **v1.1.0** adds real GPS
-support through **GeoClue2** (D-Bus) and native `.deb` packages for Debian
-tablets and Droidian / Halium phones.
+Designed for tablets, convertibles, and touch screens, **v1.2.0** introduces **3D Live Tiles** with unread notification counters and media progress bars, a **Notification-to-Live-Tile bridge** for pinned Android/Linux apps, symmetric **3D Turnstile transitions**, a **Low-Spec Performance Mode** for older hardware, **Microsoft Fluent UI** icons, native **Display Manager sessions** (`wayland-sessions` / `xsessions`), and ready-to-install packages for **Arch Linux** (`.pkg.tar.zst`) and **Debian/Ubuntu** (`.deb`).
 
 ---
 
