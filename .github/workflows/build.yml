@@ -1,46 +1,35 @@
 name: Build Debian Package
-
 on:
   push:
-    branches:
-      - main
-    tags:
-      - v*
+    branches: [ main ]
   workflow_dispatch:
-
 jobs:
   build-deb:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-
       - name: Install dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y cmake g++ pkg-config qt6-base-dev qt6-declarative-dev qt6-multimedia-dev qt6-webengine-dev qt6-svg-dev qt6-tools-dev libgl1-mesa-dev libxkbcommon-dev
-
-      - name: Build and install to staging
+      - name: Build and install
         run: |
           cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
           cmake --build build -j$(nproc)
           DESTDIR=$PWD/pkg cmake --install build
-
       - name: Package deb
         run: |
           mkdir -p pkg/DEBIAN
-          python3 -c "open("pkg/DEBIAN/control", "w").write("Package: owp-shell
-Version: 1.2.0
-Section: x11
-Priority: optional
-Architecture: amd64
-Depends: qt6-base-dev, qml6-module-qtquick, qml6-module-qtquick-controls, qml6-module-qtquick-layouts, qml6-module-qtmultimedia, qml6-module-qtwebengine, qt6-svg-plugins
-Maintainer: Ventura <ventura@owp.local>
-Description: Open Windows Phone Metro Shell
-")"
+          echo Package: owp-shell > pkg/DEBIAN/control
+          echo Version: 1.2.0 >> pkg/DEBIAN/control
+          echo Section: x11 >> pkg/DEBIAN/control
+          echo Priority: optional >> pkg/DEBIAN/control
+          echo Architecture: amd64 >> pkg/DEBIAN/control
+          echo Depends: qt6-base-dev, qml6-module-qtquick, qml6-module-qtquick-controls, qml6-module-qtquick-layouts, qml6-module-qtmultimedia, qml6-module-qtwebengine, qt6-svg-plugins >> pkg/DEBIAN/control
+          echo Maintainer: Ventura >> pkg/DEBIAN/control
+          echo Description: Open Windows Phone Metro Shell >> pkg/DEBIAN/control
           dpkg-deb --build pkg owp-shell_1.2.0_amd64.deb
-
-      - name: Upload deb artifact
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
           name: owp-shell-deb
           path: owp-shell_*.deb
